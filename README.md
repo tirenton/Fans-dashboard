@@ -4,7 +4,7 @@ A dashboard that shows when NMIXX members like or comment on fan posts in the NM
 [FANS](https://app.fans), and how busy the fan feed is hour by hour. It runs live at **[axismixx.com](https://axismixx.com)**.
 
 FANS shows *that* a member liked a post, but never *when*. A separate collector saves a reading of the fan feed about
-every 30 minutes. This dashboard compares the readings and works out roughly when each like happened, from what changed
+every hour. This dashboard compares the readings and works out roughly when each like happened, from what changed
 between two readings.
 
 This repository holds the **Go API** and the **Next.js web app**, with a fake-data demo. The collector that reads FANS
@@ -123,7 +123,7 @@ folder, and reads the **status files** the collector writes back:
 | `requests/RESUME` | **Resume** | must hold the exact text of the halt reason, so an old click can't clear a newer halt |
 | `requests/LOGIN` | **Log in to FANS**, **Change account** | the collector opens FANS on screen for a login; with the text `change`, for a sign-out and a login with another account, done by hand (refused after any halt but being logged out) |
 | `requests/RESTART`, `requests/QUIT` | **Restart**, **Stop** | the collector closes between readings; after Restart the launcher starts it again with its current code |
-| `requests/TRANSAM` | **Trans-Am** | fast mode for when a member is online: a reading about every 30 s for 5 min, inside the request budget |
+| `requests/TRANSAM` | **Trans-Am** | fast mode for when a member is online: a reading about every 30 s for 5 min, with whatever the request budget has left |
 
 The collector writes `status.json` (alive, waiting or reading, why it last stopped, Trans-Am progress) and
 `launcher.json` (the supervisor that restarts it after a crash). The API passes these to the Admin page, which polls
@@ -245,7 +245,7 @@ cd web && npx tsc --noEmit                                                     #
 ## Limits
 
 - A like's time is its post's time, an estimate. It's right for likes on fresh posts and early for late likes (their
-  card shows the real window: about 30 min, or about 10 while a member is active).
+  card shows the real window: about an hour, or about 10 min while a member is active).
 - Only posts the collector's readings reach are tracked. FANS shows only a member's latest comment per post, so an
   earlier comment replaced between two readings is missed.
 - While the PC is off nothing is captured. The VPS keeps showing everything up to the last upload, and charts show the

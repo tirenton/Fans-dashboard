@@ -54,7 +54,11 @@ export function AdminPanel() {
       : <div className="card muted">Loading…</div>;
   }
 
-  const loop = (command: LoopCommand) => send({ action: "loop", command });
+  const loop = (command: LoopCommand) => {
+    // a run can be a single pass, over in seconds: tell the glow (trans-am.tsx) to look right away
+    if (command.startsWith("transam")) window.dispatchEvent(new Event("transam"));
+    return send({ action: "loop", command });
+  };
   const c = a.control;
   const p = a.probe;
   const saveImages = c.saveImages ?? p?.saveImages ?? false;
@@ -83,7 +87,7 @@ export function AdminPanel() {
           label="Passes"
           help={c.paused
             ? "Paused: no passes and no requests to FANS until you resume. The scheduled wait carries on from where it was."
-            : "Running: a pass about every 30 minutes (every ~10 while an artist is active or a gap is open, every 45–60 at night 03–09 Bangkok, a few skipped at random), inside the account-safety limits."}
+            : "Running: a pass about every hour (every ~10 minutes while an artist is active or a gap is open, every 45–60 at night 03–09 Bangkok, a few skipped at random), inside the request limits."}
           options={[{ label: "Running", value: false }, { label: "Paused", value: true }]}
           value={c.paused} disabled={busy || !a.enabled}
           onChange={(v) => send({ action: "control", paused: v })}
@@ -238,9 +242,8 @@ function LoopButtons({ a, busy, onLoop }: { a: Admin; busy: boolean; onLoop: (c:
 }
 
 // Trans-Am: a pass about every 30 s for 5 min, for when a member is online right now (TRANSAM_* in probe.mjs).
-// One page per pass, inside the hour/day caps; the probe refuses or ends it while the hour has TRANSAM_RESERVE
-// requests or fewer left, so the passes after it still have budget.
-const TRANSAM_RESERVE = 3, TRANSAM_MS = 5 * 60e3, TRANSAM_MAX_PASSES = 8; // ~30 s wait + ~10 s pass, for 5 min
+// One page per pass, inside the hour/day caps; it uses whatever they have left, down to a single pass.
+const TRANSAM_MS = 5 * 60e3, TRANSAM_MAX_PASSES = 8; // ~30 s wait + ~10 s pass, for 5 min
 function TransAmCard({ a, now, busy, onLoop }: { a: Admin; now: number; busy: boolean; onLoop: (c: LoopCommand) => void }) {
   const p = a.probe;
   if (!p || !a.alive || a.stop) return null;
@@ -249,8 +252,8 @@ function TransAmCard({ a, now, busy, onLoop }: { a: Admin; now: number; busy: bo
   const pending = a.loopPending?.find((c) => c.startsWith("transam"));
   const b = a.budget;
   const left = b ? Math.min(b.hourCap - b.lastHour, b.dayCap - b.lastDay) : 0;
-  // two limits: what 5 minutes fit (~40 s a round) and what the budget leaves after the reserve; say which one applies
-  const byBudget = Math.max(0, left - TRANSAM_RESERVE);
+  // two limits: what 5 minutes fit (~40 s a round) and what the budget has left; say which one applies
+  const byBudget = Math.max(0, left);
   const passes = Math.min(TRANSAM_MAX_PASSES, byBudget);
   const blocked = a.control.paused || p.state === "login";
   const until = active ? Date.parse(t!.until!) : NaN;
@@ -283,7 +286,7 @@ function TransAmCard({ a, now, busy, onLoop }: { a: Admin; now: number; busy: bo
             <p className="muted small" style={{ marginTop: 0 }}>
               A pass about every 30 seconds for 5 minutes, for when a member is online right now. One page each, inside
               the request limits ({b ? `${b.lastHour} of ${b.hourCap} used in the last hour` : "budget unknown"}). It
-              stops early to keep {TRANSAM_RESERVE} requests for the passes after it.
+              uses whatever is left, even if that is one pass, and ends when it runs out.
             </p>
             <div className="filters" style={{ marginBottom: 0 }}>
               <button className="chip" aria-current="true" disabled={busy || !a.enabled || blocked || passes < 1 || !!pending}
@@ -301,10 +304,11 @@ function TransAmCard({ a, now, busy, onLoop }: { a: Admin; now: number; busy: bo
               <span className="muted small">
                 {pending ? (p.state === "passing" ? "Right after the current pass." : "Within a few seconds.")
                   : blocked ? "Not while paused or logging in."
-                  : passes < 1 ? "Not enough request budget left this hour; try again later (Test still works)."
+                  : passes < 1 ? "No requests left in the limits; try again later (Test still works)."
+                  : passes === 1 ? "One pass left: a one-second Trans-Am. Legend."
                   : byBudget >= TRANSAM_MAX_PASSES
                     ? `About ${TRANSAM_MAX_PASSES} passes in 5 minutes (the budget would allow ${byBudget}).`
-                    : `About ${passes} pass${passes === 1 ? "" : "es"}: the hour's request budget runs out first.`}
+                    : `About ${passes} passes: the request limits run out first.`}
               </span>
             </div>
             <p className="muted small" style={{ margin: "6px 0 0" }}>
@@ -328,7 +332,7 @@ const clock = (ms: number) => {
 };
 const hhmm = (t: number) => new Date(t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 
-// Time left until the next scheduled pass, and a bar filling from the end of the last pass (the wait is 25-35 min,
+// Time left until the next scheduled pass, and a bar filling from the end of the last pass (the wait is 55-65 min,
 // 8-12 while an artist is active, 45-60 at night: NORMAL_WAIT / FAST_WAIT / NIGHT_WAIT in probe.mjs; a random skip
 // starts a new wait, logged as a skip).
 const MAX_WAIT = 70 * 60e3; // longer than any wait the loop picks, so a longer one means the loop was down in between

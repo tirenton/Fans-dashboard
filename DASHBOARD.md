@@ -213,15 +213,15 @@ docker run --rm -v "$PWD/api:/src" -w /src golang:1.25-alpine go test ./...
 
 - `likedArtists` entries look like `{member{nickname:"뵤", artist{code:"bae"}}}` (confirmed on live data 2026-11-11). The member is taken from `artist.code`, because artist nicknames are playful and change.
 - Member names are matched by English name or Korean name (릴리, 해원, 설윤, 배이, 지우, 규진). Unknown names show up as-is.
-- The fan feed is only as live as the captures (about every 30 min, every ~10 while an artist is active) and only holds posts that reached page 1 while the
+- The fan feed is only as live as the captures (about every hour, every ~10 min while an artist is active) and only holds posts that reached page 1 while the
   prototype was running. Photos come from `images/`, which the prototype fills only when started with `SAVE_IMAGES=1`, and only for posts with artist activity (up to 20 an hour); `/img/<name>` serves
   them through `GET /api/images/{name}`. Photos not saved yet show a note and a link to the post.
 - Each light pass pages back in pages of 50, 3–10 s apart, until it reaches posts 3 hours old: 1 page on a scheduled pass (2 if no pass has gone deeper in the last 30 min), up to 3 on a **Pull now**, always inside the request budget (the refresh load, about once a day, reads only the app's own 10). These follow the limits in the account-safety research. On a busy night a scheduled pass covers well under an hour, so press **Pull now** when an artist is online.
 - At most one **Pull now** runs every 30 min; a request made sooner stays pending ("Pull requested…") until then.
 - **Pull now** works only while the prototype runs in `loop` mode; otherwise the request just stays pending.
 - **Trans-Am** (Admin page): a pass about every 30 s for 5 min, one page each, for when a member is online right now.
-  It uses up to about 8 requests and keeps 3 of the hour's 15 for the passes after it, so it won't start, or ends
-  early, when the hour is nearly used. Cancel returns to the normal schedule.
+  It uses up to about 8 requests, or whatever the hour's 15 and the day's 150 have left, down to a single pass, and
+  ends when they run out. Cancel returns to the normal schedule.
 - **Restart** and **Stop** (Admin page, Loop): Restart closes the loop between passes and the launcher starts it again
   with the current `probe.mjs`. The status banner offers **Restart to update** when the file has changed. Stop closes
   the loop until **Start**. After a crash, the launcher brings the loop back by itself, after 30 s at first and up to

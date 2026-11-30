@@ -5,7 +5,8 @@ import { createPortal } from "react-dom";
 
 // While the probe's Trans-Am runs (a pass about every 30 s for 5 min), the whole site glows red: this sets
 // <html data-transam> (styles in globals.css) and shows a badge with the time left. Everyone sees it, so the glow
-// says "fast mode is on right now". It asks /api/transam every 20 s, every 5 s while one runs.
+// says "fast mode is on right now". It asks /api/transam every 20 s, every 5 s while one runs, and every second for a
+// while after the Admin page asked for one (the "transam" event), since a run may be a single pass, over in seconds.
 type State = { active: boolean; test?: boolean; style?: "advance"; until?: string };
 
 export function TransAmGlow() {
@@ -13,7 +14,7 @@ export function TransAmGlow() {
   const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
-    let stop = false, timer: ReturnType<typeof setTimeout>;
+    let stop = false, timer: ReturnType<typeof setTimeout>, watchUntil = 0;
     const poll = async () => {
       let next: State = { active: false };
       try {
@@ -22,11 +23,14 @@ export function TransAmGlow() {
       } catch {}
       if (stop) return;
       setS(next);
-      timer = setTimeout(poll, next.active ? 5_000 : 20_000);
+      clearTimeout(timer);
+      timer = setTimeout(poll, Date.now() < watchUntil ? 1_000 : next.active ? 5_000 : 20_000);
     };
     poll();
+    const asked = () => { watchUntil = Date.now() + 30_000; clearTimeout(timer); timer = setTimeout(poll, 500); };
+    window.addEventListener("transam", asked);
     const tick = setInterval(() => setNow(Date.now()), 1_000);
-    return () => { stop = true; clearTimeout(timer); clearInterval(tick); };
+    return () => { stop = true; clearTimeout(timer); clearInterval(tick); window.removeEventListener("transam", asked); };
   }, []);
 
   const until = s.until ? Date.parse(s.until) : NaN;

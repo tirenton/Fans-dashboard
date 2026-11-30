@@ -134,6 +134,6 @@ export function Freshness({ lastPassAt, stopped }: { lastPassAt?: string; stoppe
   if (stopped) return <span className="status critical">■ Stopped</span>;
   if (!lastPassAt || now === null) return <span className="status warning">▲ No passes yet</span>;
   const age = now - new Date(lastPassAt).getTime();
-  if (age > 20 * 60_000) return <span className="status warning">▲ Quiet for {fmtDuration(age)}</span>;
+  if (age > 75 * 60_000) return <span className="status warning">▲ Quiet for {fmtDuration(age)}</span>;
   return <span className="status good">● Running</span>;
 }
