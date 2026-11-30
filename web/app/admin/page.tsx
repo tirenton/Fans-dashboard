@@ -2,6 +2,7 @@ import { AdminPanel } from "@/components/admin";
 import { AdminStats } from "@/components/admin-stats";
 import { FeedbackList } from "@/components/chat";
 import { HealthSection } from "@/components/health-section";
+import { ProbeLog } from "@/components/probe-log";
 import { VisitsPanel } from "@/components/visits";
 import { requireRole } from "@/lib/auth";
 import { probeControls } from "@/lib/features";
@@ -20,6 +21,7 @@ export default async function AdminPage() {
           Probe health below shows when the last capture arrived.
         </p>
         <AdminStats />
+        <ProbeLog />
         <HealthSection />
         <VisitsPanel />
         <FeedbackList />
@@ -36,6 +38,7 @@ export default async function AdminPage() {
       </p>
       <AdminPanel />
       <AdminStats />
+      <ProbeLog />
       <HealthSection />
       <VisitsPanel />
       <FeedbackList />

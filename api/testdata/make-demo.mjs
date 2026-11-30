@@ -55,7 +55,8 @@ while (t < end) {
   const file = `${name(new Date(t))}-${type}.json`;
   fs.writeFileSync(path.join(OUT, 'captures', file), JSON.stringify({ data: { posts: { objects: objs, page: { hasNext: true } } } }));
   log.push({
-    at: new Date(t + 9e3).toISOString(), kind: 'pass', type,
+    at: new Date(t + 9e3).toISOString(), kind: 'pass', type, trigger: 'schedule', ms: 2100,
+    sweep: { pages: 1, stopReason: 'depth reached', gapMinutes: 0 },
     tokenAfter: { exp: new Date(tokenExp).toISOString() }, probe: { webdriver: true },
     capture: { file, posts: objs.length },
     apiRequests: { total: refresh ? 3 : 1, preflight: 1, statuses: { 200: refresh ? 3 : 1 }, refresh: refresh ? [{ status: 200 }] : [] },

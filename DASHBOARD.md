@@ -64,6 +64,14 @@ Profiles (`/profile`, any account; the picture and name in the top bar link ther
   passwords on the VPS, because the PC copies its accounts from there.
 - Limit: 20 profile changes an hour per person.
 
+Pass log (Admin page, **Last 10 passes**): what each of the probe's last 10 passes found, in one scrolling box.
+- Each pass shows its time, what started it (scheduled, Pull now, Trans-Am), pages, posts read, requests and how it
+  ended. Under it are the artist likes and comments it detected and the fan posts it saw first.
+- Search matches the member, fan nickname, post text, comment and the pass's own line. Several words must all match
+  ("bae late"). The buttons show everything, artist activity only, or new posts only.
+- It comes from `log.jsonl` and the captures already read (`api/passes.go`), so it works on the VPS too and makes no
+  FANS requests. A new pass appears within about a minute. Skips aren't passes.
+
 Visitor counter (bottom of the Admin page): online now, visitors and page views per day for 30 days, the top pages,
 and which sites sent visitors (last 7 days).
 - The page reports each view with a small script, so bots that don't run scripts aren't counted. Logged-in admins

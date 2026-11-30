@@ -129,6 +129,9 @@ The collector writes `status.json` (alive, waiting or reading, why it last stopp
 `launcher.json` (the supervisor that restarts it after a crash). The API passes these to the Admin page, which polls
 every 5 s.
 
+**Last 10 passes** on the Admin page shows what each of the collector's last 10 readings found (new fan posts, artist
+likes and comments), in one scrolling, searchable box (`api/passes.go`, `web/components/probe-log.tsx`).
+
 **While a Trans-Am runs, the whole site glows red** for every visitor (`web/components/trans-am.tsx`), driven by a public
 `GET /api/transam` that reveals only whether one is running and until when. The site gets:
 - a pulsing edge glow, a red name, logo and buttons, and a badge with the time left;

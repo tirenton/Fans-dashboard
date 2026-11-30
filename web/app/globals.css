@@ -689,7 +689,32 @@ kbd {
 .vt-bar { display: block; height: 10px; min-width: 2px; border-radius: 0 4px 4px 0; background: var(--accent); }
 .vt-n { font-variant-numeric: tabular-nums; color: var(--text-secondary); min-width: 3ch; text-align: right; }
 
-/* Trans-Am: while the probe's fast mode runs, components/trans-am.tsx sets <html data-transam> ("on", or "test" for
+/* Admin page pass log (components/probe-log.tsx): the last 10 passes in one scrolling box, each pass's line sticking
+   to the top while its findings scroll under it */
+.pl-sum { margin: 0 0 12px; }
+.pl-box { max-height: 520px; overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--border); border-radius: 8px; background: var(--page); }
+.pl-box:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.pl-none { margin: 0; padding: 24px 14px; text-align: center; }
+.pl-pass { padding: 0 14px 12px; }
+.pl-pass + .pl-pass { border-top: 1px solid var(--border-strong); }
+.pl-head {
+  position: sticky; top: 0; z-index: 1; margin: 0 -14px; padding: 10px 14px 4px; background: var(--page);
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px;
+}
+.pl-head .tag { margin-left: 0; }
+.pl-found { color: var(--text-primary); }
+.pl-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
+.pl-row { display: grid; grid-template-columns: 62px minmax(0, 1fr) auto; gap: 10px; align-items: baseline; }
+.pl-row time { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pl-row a:hover { color: var(--text-primary); }
+.pl-text { overflow-wrap: anywhere; }
+.pl-text.clamped { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.pl-comment { margin-left: 6px; }
+.pl-more { display: block; margin-top: 8px; }
+.pl-box mark { background: color-mix(in srgb, var(--warning) 40%, transparent); color: inherit; border-radius: 3px; }
+@media (max-width: 640px) { .pl-box { max-height: 70vh; } .pl-row { grid-template-columns: 54px minmax(0, 1fr) auto; gap: 8px; } }
+
+/* Trans-Am: while the probe's fast mode runs,components/trans-am.tsx sets <html data-transam> ("on", or "test" for
    a test run) and the whole site glows pure red: a pulsing light around the screen's edges, a red haze behind the
    page, the accent, the name and the cards' borders turn red, and a badge with the time left sits in the top bar. */
 html[data-transam] {

@@ -208,6 +208,33 @@ export type Health = {
   logMissing: boolean;
 };
 
+/** One probe pass and what it found (Go: PassLog), for the Admin page's pass log. */
+export type PassPost = {
+  id: string; url: string; author: string; artist?: boolean; body: string; images?: number; videos?: number; createdAt: string;
+};
+export type PassEvent = {
+  id: string; kind: "like" | "comment"; member: string; late?: boolean; url: string; author: string;
+  body: string; // the fan post's text
+  comment?: string;
+  at: string; // when the artist acted, as charted
+};
+export type PassLog = {
+  at: string; // when the pass ended
+  trigger: string; // schedule | pull | trans-am
+  type?: string;
+  ms: number;
+  requests: number;
+  pages: number;
+  posts: number; // posts read, new or not
+  stop?: string;
+  gapMinutes: number; // capture gaps still open after it
+  note?: string;
+  captured: boolean;
+  ready: boolean; // the API has read its capture, so the lists are complete
+  newPosts: PassPost[];
+  events: PassEvent[];
+};
+
 export type ArtistComment = { member: string; body: string; at?: string };
 
 export type FeedPost = {

@@ -306,6 +306,14 @@ func main() {
 	mux.HandleFunc("GET /api/health", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, ReadHealth(dataDir, time.Now()))
 	})
+	// the probe's last passes and what each found (the Admin page's pass log, see passes.go)
+	mux.HandleFunc("GET /api/passes", func(w http.ResponseWriter, r *http.Request) {
+		n, _ := strconv.Atoi(r.URL.Query().Get("limit"))
+		if n <= 0 || n > 50 {
+			n = 10
+		}
+		writeJSON(w, ReadPasses(dataDir, store, n))
+	})
 	// Admin page: controls for the prototype loop, written as files into the requests folder (see admin.go)
 	mux.HandleFunc("GET /api/admin", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, readAdmin())

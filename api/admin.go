@@ -3,7 +3,6 @@ package main
 import (
 	"encoding/json"
 	"errors"
-	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -172,17 +171,7 @@ func RequestLogin(reqDir string, now time.Time) error {
 
 // lastPassAt finds the newest "pass" or "skip" entry near the end of log.jsonl (entries are a few KB at most).
 func lastPassAt(dataDir string) *time.Time {
-	f, err := os.Open(filepath.Join(dataDir, "log.jsonl"))
-	if err != nil {
-		return nil
-	}
-	defer f.Close()
-	const tail = 256 << 10
-	if st, err := f.Stat(); err == nil && st.Size() > tail {
-		f.Seek(st.Size()-tail, io.SeekStart)
-	}
-	b, _ := io.ReadAll(f)
-	lines := strings.Split(strings.TrimSpace(string(b)), "\n")
+	lines := logTail(dataDir, 256<<10)
 	for i := len(lines) - 1; i >= 0; i-- {
 		var e struct {
 			At   time.Time `json:"at"`
