@@ -92,13 +92,21 @@ export type Admin = {
   startPending: boolean;
   lastPassAt?: string; // the last pass or skip in the log, logged when it ended: where the current wait began
   loginPending: boolean; // "Log in to FANS" asked, the loop hasn't opened Chrome yet
-  login?: { state: "waiting" | "ok" | "gave up"; startedAt: string; endedAt?: string }; // the last login
+  login?: LoginResult; // the last login or account change
   loginExpiresAt?: string; // the FANS login cookie's fixed expiry (3 days after logging in)
   loopPending?: LoopCommand[]; // asked for, not picked up by the loop yet
   launcher?: Launcher;
   budget?: { hourCap: number; dayCap: number; lastHour: number; lastDay: number }; // FANS requests, from the log
   upload?: UploadStatus; // uploads to the VPS dashboard, when VPS_URL is set on this PC
   remote?: RemoteInfo; // on the VPS: the home PC that runs the probe and carries out these controls
+};
+export type LoginResult = {
+  state: "waiting" | "ok" | "gave up" | "signed out" | "refused";
+  change?: boolean; // an account change: a sign-out, then a new login
+  same?: boolean; // change: the new login is the same account again (absent = unknown)
+  reason?: string; // refused: the halt
+  startedAt: string;
+  endedAt?: string;
 };
 /** The PC's API sending the probe's files to the VPS dashboard (Go: PushStatus). */
 export type UploadStatus = {

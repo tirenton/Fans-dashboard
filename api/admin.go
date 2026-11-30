@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"time"
 )
@@ -153,7 +154,10 @@ func pendingLoop(reqDir string) []string {
 }
 
 type LoginResult struct {
-	State     string     `json:"state"` // waiting | ok | gave up
+	State     string     `json:"state"`            // waiting | ok | gave up | signed out (changing, no new login) | refused
+	Change    bool       `json:"change,omitempty"` // an account change: a sign-out, then a new login
+	Same      *bool      `json:"same,omitempty"`   // change: the new login is the same account (absent = unknown)
+	Reason    string     `json:"reason,omitempty"` // refused: the halt
 	StartedAt time.Time  `json:"startedAt"`
 	EndedAt   *time.Time `json:"endedAt,omitempty"`
 }
@@ -167,6 +171,32 @@ func RequestLogin(reqDir string, now time.Time) error {
 		return errors.New("no requests folder configured")
 	}
 	return writeAtomic(loginFile(reqDir), []byte(now.UTC().Format(time.RFC3339Nano)+"\n"))
+}
+
+var ErrAccountHalt = errors.New("the probe halted for something other than being logged out: check FANS by hand first")
+
+// haltTime is the time a halt reason starts with (its milliseconds can look like a status code).
+var (
+	haltTime  = regexp.MustCompile(`^\S+Z\s`)
+	loggedOut = regexp.MustCompile(`(?i)\b401\b|logged out`)
+)
+
+// accountHalt says whether a halt rules out changing the account: any but being logged out (the probe checks too).
+// After a 403, a 429 or a warning on the page, a different account is not the fix.
+func accountHalt(stop string) bool {
+	return stop != "" && !loggedOut.MatchString(haltTime.ReplaceAllString(stop, ""))
+}
+
+// RequestAccountChange is RequestLogin for another account: the loop opens FANS on-screen and waits for a sign-out and
+// then a new login, both done by hand there.
+func RequestAccountChange(dataDir, reqDir string) error {
+	if reqDir == "" {
+		return errors.New("no requests folder configured")
+	}
+	if accountHalt(readStop(dataDir)) {
+		return ErrAccountHalt
+	}
+	return writeAtomic(loginFile(reqDir), []byte("change\n"))
 }
 
 // lastPassAt finds the newest "pass" or "skip" entry near the end of log.jsonl (entries are a few KB at most).

@@ -125,6 +125,42 @@ func TestLoginRequestResultAndExpiry(t *testing.T) {
 	}
 }
 
+// Changing the account is an ordinary login request with the text "change", but never after a halt other than being
+// logged out: a different account must not be the way past a block.
+func TestAccountChangeRequest(t *testing.T) {
+	data, req := adminDirs(t)
+	read := func() string { b, _ := os.ReadFile(filepath.Join(req, "LOGIN")); return string(b) }
+	if err := RequestAccountChange(data, req); err != nil || read() != "change\n" {
+		t.Fatalf("not halted: %v %q", err, read())
+	}
+	if !ReadAdmin(data, req, time.Now()).LoginPending {
+		t.Fatal("want pending")
+	}
+	for stop, ok := range map[string]bool{
+		"2026-11-13T06:28:48.652Z 401 from /account/auth/refresh":           true,
+		"2026-11-13T06:28:48.652Z logged out: no j-access-token in profile": true,
+		"2026-11-13T06:28:48.652Z 403 from /graphql":                        false,
+		"2026-11-13T06:28:48.652Z 429 from light pass":                      false,
+		"2026-11-13T06:28:48.401Z 403 from /graphql":                        false,
+		"2026-11-13T06:28:48.652Z suspicious page text: restrict,suspend":   false,
+		"2026-11-13T06:28:48.652Z GraphQL errors: blocked":                  false,
+	} {
+		os.Remove(filepath.Join(req, "LOGIN"))
+		os.WriteFile(filepath.Join(data, "STOP"), []byte(stop+"\n"), 0o644)
+		err := RequestAccountChange(data, req)
+		if ok && (err != nil || read() == "") || !ok && (err != ErrAccountHalt || read() != "") {
+			t.Fatalf("%q: err %v, file %q", stop, err, read())
+		}
+		if err := RequestLogin(req, time.Now()); err != nil {
+			t.Fatal("a plain login stays possible")
+		}
+	}
+	os.WriteFile(filepath.Join(data, "login.json"), []byte(`{"state":"ok","change":true,"same":false,"startedAt":"2026-11-16T11:29:00Z","endedAt":"2026-11-16T11:30:00Z"}`), 0o644)
+	if l := ReadAdmin(data, req, time.Now()).Login; l == nil || !l.Change || l.Same == nil || *l.Same {
+		t.Fatalf("login result: %+v", l)
+	}
+}
+
 func TestLoopCommands(t *testing.T) {
 	data, req := adminDirs(t)
 	if err := RequestLoop(req, "explode"); err != ErrUnknownLoopCommand {

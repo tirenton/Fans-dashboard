@@ -20,8 +20,9 @@ type Command struct {
 	ID     string        `json:"id"`
 	Action string        `json:"action"` // control | start | login | resume | pull | loop
 	Patch  *ControlPatch `json:"patch,omitempty"`
-	Stop   string        `json:"stop,omitempty"` // resume: the halt reason the admin saw and confirmed
-	Loop   string        `json:"loop,omitempty"` // loop: quit | restart | transam | transam-cancel
+	Stop   string        `json:"stop,omitempty"`   // resume: the halt reason the admin saw and confirmed
+	Loop   string        `json:"loop,omitempty"`   // loop: quit | restart | transam | transam-cancel
+	Change bool          `json:"change,omitempty"` // login: change the account
 	At     time.Time     `json:"at"`
 }
 
@@ -177,13 +178,17 @@ func (r *Remote) Enqueue(c Command, now time.Time) error {
 		if _, ok := loopCommands[c.Loop]; !ok {
 			return ErrUnknownLoopCommand
 		}
-	case "start", "login", "pull":
+	case "login":
+		if c.Change && accountHalt(r.snap.Admin.Stop) {
+			return ErrAccountHalt
+		}
+	case "start", "pull":
 	default:
 		return fmt.Errorf("unknown order %q", c.Action)
 	}
 	if c.Action != "control" {
 		for _, q := range r.queue {
-			if q.Action == c.Action && q.Loop == c.Loop {
+			if q.Action == c.Action && q.Loop == c.Loop && q.Change == c.Change {
 				return nil
 			}
 		}

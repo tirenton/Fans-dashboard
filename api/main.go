@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log"
 	"net/http"
 	"os"
@@ -272,7 +273,7 @@ func main() {
 		case err == nil:
 			log.Printf("order for the PC: %s", c.Action)
 			return true
-		case errors.Is(err, ErrStopChanged):
+		case errors.Is(err, ErrStopChanged), errors.Is(err, ErrAccountHalt):
 			http.Error(w, err.Error(), http.StatusConflict)
 		case errors.Is(err, ErrPCOffline):
 			http.Error(w, err.Error(), http.StatusServiceUnavailable)
@@ -389,13 +390,31 @@ func main() {
 		writeJSON(w, readAdmin())
 	})
 	mux.HandleFunc("POST /api/admin/login", func(w http.ResponseWriter, r *http.Request) {
+		// {change: true}: change the account (sign out, then log in with another); no body or {} = just log in
+		var body struct {
+			Change bool `json:"change"`
+		}
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&body); err != nil && !errors.Is(err, io.EOF) {
+			http.Error(w, "bad body", http.StatusBadRequest)
+			return
+		}
 		if remote != nil {
-			if order(w, Command{Action: "login"}) {
+			if order(w, Command{Action: "login", Change: body.Change}) {
 				writeJSON(w, readAdmin())
 			}
 			return
 		}
-		if err := RequestLogin(reqDir, time.Now()); err != nil {
+		var err error
+		if body.Change {
+			err = RequestAccountChange(dataDir, reqDir)
+		} else {
+			err = RequestLogin(reqDir, time.Now())
+		}
+		if errors.Is(err, ErrAccountHalt) {
+			http.Error(w, err.Error(), http.StatusConflict)
+			return
+		}
+		if err != nil {
 			log.Printf("admin login: %v", err)
 			http.Error(w, "login not available", http.StatusServiceUnavailable)
 			return

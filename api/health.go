@@ -185,6 +185,9 @@ func ReadHealth(dir string, now time.Time) Health {
 			row.Note = str(e["msg"])
 		case "login":
 			row.Note = "manual login"
+			if c, _ := e["change"].(bool); c {
+				row.Note = "account change"
+			}
 			if by := str(e["by"]); by != "" {
 				row.Note += " (" + by + ")"
 			}

@@ -121,7 +121,7 @@ folder, and reads the **status files** the collector writes back:
 | `requests/PULL` | **Pull now** | the next reading happens early (still inside the request budget) |
 | `requests/control.json` | Loop and settings | `{ paused, saveImages, showWindow }` |
 | `requests/RESUME` | **Resume** | must hold the exact text of the halt reason, so an old click can't clear a newer halt |
-| `requests/LOGIN` | **Log in to FANS** | the collector opens FANS on screen for a login |
+| `requests/LOGIN` | **Log in to FANS**, **Change account** | the collector opens FANS on screen for a login; with the text `change`, for a sign-out and a login with another account, done by hand (refused after any halt but being logged out) |
 | `requests/RESTART`, `requests/QUIT` | **Restart**, **Stop** | the collector closes between readings; after Restart the launcher starts it again with its current code |
 | `requests/TRANSAM` | **Trans-Am** | fast mode for when a member is online: a reading about every 30 s for 5 min, inside the request budget |
 

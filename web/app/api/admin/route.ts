@@ -25,7 +25,7 @@ export async function GET() {
 }
 
 // body: { action: "control", paused?, saveImages?, showWindow? }, { action: "resume", stop }, { action: "start" },
-// { action: "login" } or { action: "loop", command: "quit" | "restart" | "transam" | "transam-cancel" }
+// { action: "login", change? } or { action: "loop", command: "quit" | "restart" | "transam" | "transam-cancel" }
 export async function POST(req: Request) {
   // only admins, and only from this dashboard's own pages (not some other site the browser has open)
   const denied = await denyUnless("admin");

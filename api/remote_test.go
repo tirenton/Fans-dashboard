@@ -105,6 +105,9 @@ func TestOrdersReachTheProbe(t *testing.T) {
 	if err := remote.Enqueue(Command{Action: "loop", Loop: "self-destruct"}, now); err != ErrUnknownLoopCommand {
 		t.Fatalf("unknown loop command: want ErrUnknownLoopCommand, got %v", err)
 	}
+	if err := remote.Enqueue(Command{Action: "login", Change: true}, now); err != nil {
+		t.Fatalf("changing the account is fine after a 401: %v", err)
+	}
 	if a := remote.Admin(now); len(a.LoopPending) != 2 {
 		t.Fatalf("queued loop commands show as pending on the VPS: %v", a.LoopPending)
 	}
@@ -116,6 +119,9 @@ func TestOrdersReachTheProbe(t *testing.T) {
 			t.Fatalf("requests/%s should have been written", f)
 		}
 	}
+	if b, _ := os.ReadFile(filepath.Join(req, "LOGIN")); string(b) != "change\n" {
+		t.Fatalf("the newer login order (change) wins: %q", b)
+	}
 	if c := ReadControl(req); !c.Paused {
 		t.Fatal("the pause should reach control.json")
 	}
@@ -123,6 +129,17 @@ func TestOrdersReachTheProbe(t *testing.T) {
 	if a.Remote.Queued != 0 || a.Remote.Last == nil || a.Remote.Last.Error != "" || p.Status().LastOrder == nil {
 		t.Fatalf("all carried out and reported: %+v %+v", a.Remote, p.Status())
 	}
+
+	// nor can an account change get past a halt that isn't a logout: on the VPS, or on the PC if the VPS's view is old
+	remote.SetSnapshot(Snapshot{Admin: Admin{Stop: "403 from /graphql"}, RemoteControl: true}, time.Now())
+	if err := remote.Enqueue(Command{Action: "login", Change: true}, time.Now()); err != ErrAccountHalt {
+		t.Fatalf("want ErrAccountHalt, got %v", err)
+	}
+	os.WriteFile(filepath.Join(pc, "STOP"), []byte("403 from /graphql\n"), 0o644)
+	if err := p.apply(Command{Action: "login", Change: true}); err != ErrAccountHalt {
+		t.Fatalf("PC: want ErrAccountHalt, got %v", err)
+	}
+	remote.SetSnapshot(Snapshot{Admin: Admin{Stop: "2026-11-20 401 from refresh"}, RemoteControl: true}, time.Now())
 
 	// a resume for a halt that has since changed is refused on the PC too
 	os.WriteFile(filepath.Join(pc, "STOP"), []byte("a newer halt\n"), 0o644)

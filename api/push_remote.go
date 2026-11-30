@@ -169,6 +169,9 @@ func (p *Pusher) apply(c Command) error {
 	case "start":
 		return RequestStart(dir, now)
 	case "login":
+		if c.Change {
+			return RequestAccountChange(p.dataDir, dir)
+		}
 		return RequestLogin(dir, now)
 	case "resume":
 		return RequestResume(p.dataDir, dir, c.Stop)

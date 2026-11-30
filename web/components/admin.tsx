@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import type { Admin, LoopCommand } from "@/lib/api";
+import type { Admin, LoginResult, LoopCommand } from "@/lib/api";
 import { fmtDuration } from "@/lib/format";
 
 const POLL_MS = 5_000;
@@ -74,7 +74,7 @@ export function AdminPanel() {
       <Status a={a} now={now} busy={busy} onStart={() => send({ action: "start" })} onLoop={loop} />
       {a.stop && <StopCard a={a} busy={busy} onResume={() => send({ action: "resume", stop: a.stop })} />}
       <TransAmCard a={a} now={now} busy={busy} onLoop={loop} />
-      <LoginCard a={a} now={now} busy={busy} onLogin={() => send({ action: "login" })} />
+      <LoginCard a={a} now={now} busy={busy} onLogin={(change) => send({ action: "login", change })} />
       <UploadCard a={a} now={now} />
 
       <section className="card section">
@@ -364,17 +364,33 @@ function Countdown({ from, to, now }: { from?: string; to: string; now: number }
 const dayTime = (iso: string) =>
   new Date(iso).toLocaleString([], { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
+/** How the last login or account change went. */
+function loginOutcome(l: LoginResult, at: string): string {
+  if (!l.change) return `Last login ${l.state === "ok" ? "succeeded" : "ended without logging in"} at ${at}.`;
+  if (l.state === "refused") return `Account change refused at ${at}: the probe is halted (${l.reason ?? "STOP"}).`;
+  if (l.state === "signed out") return `Signed out at ${at} without logging in again. The probe stops at its next pass until you log in.`;
+  if (l.state !== "ok") return `Account change given up at ${at}. The account is the same as before.`;
+  return `${l.same === true ? "Signed in again with the same account" : l.same === false ? "Account changed" : "Signed out and in again"} at ${at}.`;
+}
+
 // FANS login: when it runs out (a fixed 3 days after logging in), and a button that has the loop open FANS on
 // the PC's screen to log in. The loop handles it whenever it waits: halted, paused or between passes.
-function LoginCard({ a, now, busy, onLogin }: { a: Admin; now: number; busy: boolean; onLogin: () => void }) {
+function LoginCard({ a, now, busy, onLogin }: { a: Admin; now: number; busy: boolean; onLogin: (change: boolean) => void }) {
   const exp = a.loginExpiresAt ? Date.parse(a.loginExpiresAt) : NaN;
   const left = exp - now;
   const expired = Number.isFinite(exp) && left <= 0;
   const soon = Number.isFinite(exp) && left > 0 && left < 12 * 3600e3;
-  const loggedOut = !!a.stop && /\b401\b|logged out/i.test(a.stop);
+  const loggedOut = !!a.stop && /\b401\b|logged out/i.test(a.stop.replace(/^\S+Z\s/, "")); // past its time
   const open = a.probe?.state === "login" && a.alive;
   const tone = expired || loggedOut ? "critical" : soon ? "warning" : "";
   const last = a.login;
+  const changing = open && last?.state === "waiting" && !!last.change;
+  // after a 403, a 429 or a warning, a different account is not the fix (the API and the probe refuse too)
+  const halted = !!a.stop && !loggedOut;
+  const oldCode = !!a.probe?.code?.changed; // a loop from before this feature would treat it as a plain login
+  const change = () => {
+    if (window.confirm("Change the FANS account the probe uses?\n\nFANS opens on the PC's screen. Sign out there, then log in with the other account. Use only an account that is yours. No passes run until the window closes.")) onLogin(true);
+  };
   return (
     <section className={`card section${tone ? ` banner ${tone}` : ""}`}>
       <div style={{ width: "100%" }}>
@@ -390,23 +406,29 @@ function LoginCard({ a, now, busy, onLogin }: { a: Admin; now: number; busy: boo
         </p>
         {open ? (
           <p className="small"><strong>Chrome is open on the PC.</strong>{" "}
-            <span className="muted">Log in to FANS there (up to 15 min). It closes itself once you&apos;re in; closing it gives up.</span></p>
+            <span className="muted">
+              {changing ? "Sign out of FANS there, then log in with the other account (up to 15 min). It closes itself once you're in. Closing it before signing out keeps the current account."
+                : "Log in to FANS there (up to 15 min). It closes itself once you're in; closing it gives up."}
+            </span></p>
         ) : a.loginPending ? (
           <p className="small"><strong>Opening FANS on the PC…</strong>{" "}
             <span className="muted">{a.probe?.state === "passing" ? "Right after the current pass." : "Within a few seconds."}</span></p>
         ) : (
           <div className="filters" style={{ marginBottom: 0 }}>
             <button className="chip" aria-current={loggedOut || expired || soon ? "true" : undefined}
-              disabled={busy || !a.enabled || !a.alive} onClick={onLogin}>Log in to FANS</button>
+              disabled={busy || !a.enabled || !a.alive} onClick={() => onLogin(false)}>Log in to FANS</button>
+            <button className="chip" disabled={busy || !a.enabled || !a.alive || halted || oldCode} onClick={change}>Change account</button>
             <span className="muted small">
               {!a.alive ? "Needs the probe loop running (it opens Chrome)."
-                : "Opens FANS in the probe's Chrome on the PC's screen, for you to log in."}
+                : halted ? "Changing the account is off after this halt: check FANS by hand first."
+                : oldCode ? "Restart the probe (above) before changing the account."
+                : "Both open FANS in the probe's Chrome on the PC's screen. One account at a time; the request limits carry over."}
             </span>
           </div>
         )}
         {last && !open && last.endedAt && (
           <p className="small muted" style={{ marginBottom: 0 }}>
-            Last login {last.state === "ok" ? "succeeded" : "ended without logging in"} at {dayTime(last.endedAt)}.
+            {loginOutcome(last, dayTime(last.endedAt))}
             {last.state === "ok" && a.stop && loggedOut && " Now clear the halt above."}
           </p>
         )}
@@ -416,7 +438,7 @@ function LoginCard({ a, now, busy, onLogin }: { a: Admin; now: number; busy: boo
 }
 
 const ORDER_NAMES: Record<string, string> = {
-  control: "settings change", start: "start", login: "log in to FANS", resume: "resume", pull: "pull now", loop: "stop / restart / Trans-Am",
+  control: "settings change", start: "start", login: "log in / change account", resume: "resume", pull: "pull now", loop: "stop / restart / Trans-Am",
 };
 
 /** On the VPS: these controls reach the probe through the home PC, which collects them within a second or two. */
